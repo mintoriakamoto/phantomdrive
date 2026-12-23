@@ -2,6 +2,7 @@
 #include "phantomdrive_crypto.h"
 #include "unlock_file.h"
 #include "bot.h"
+#include "sd.h"
 #include "CH56x_ecdc.h"
 #include "debug.h"
 #include "CH56x_usb20_devbulk.h"
@@ -52,9 +53,10 @@ void phantomdrive_init(uint64_t unique_id)
 	R16_ECEC_CTRL = 0;
 	R8_ECDC_INT_FG = 0xFF;
 
-	g_bot.capacity = LOCKED_SECTORS;
+	uint32_t total_sectors = sd_sector_count();
+	g_bot.capacity = (total_sectors < LOCKED_SECTORS) ? total_sectors : LOCKED_SECTORS;
 	phantomdrive_state = STATE_LOCKED;
-	log_printf("phantomdrive: locked, %lu sectors\r\n", LOCKED_SECTORS);
+	log_printf("phantomdrive: locked, %lu sectors\r\n", (unsigned long)g_bot.capacity);
 }
 
 void phantomdrive_set_unlock_pending(void) {
@@ -121,7 +123,8 @@ void phantomdrive_try_unlock(void)
 	phantomdrive_crypto_unlock(pending_pw, password_len, salt_bytes);
 	clear_pending_password();
 
-	g_bot.capacity = TF_EMMCParam.EMMCSecNum - LOCKED_SECTORS;
+	uint32_t total_sectors = sd_sector_count();
+	g_bot.capacity = (total_sectors > LOCKED_SECTORS) ? (total_sectors - LOCKED_SECTORS) : 0;
 	phantomdrive_state = STATE_UNLOCKED;
 
 	log_printf("phantomdrive: unlocked, %lu sectors\r\n", g_bot.capacity);
